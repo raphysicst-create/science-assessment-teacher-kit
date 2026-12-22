@@ -35,7 +35,17 @@ def test_item_and_case_counts_and_grade_filters(science_demo):
     assert (payload["total_items"], payload["total_cases"], payload["total"]) == (4, 2, 4)
     assert payload["profile"] == "science"
     assert payload["filters"] == dict.fromkeys(
-        ("unit", "standard", "activity", "grade", "region", "district"),
+        (
+            "unit",
+            "standard",
+            "activity",
+            "grade",
+            "region",
+            "district",
+            "q",
+            "topic",
+            "common",
+        ),
     )
     for grade in (1, 2):
         payload = references(science_demo, grade=grade)

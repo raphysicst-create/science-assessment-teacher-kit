@@ -39,14 +39,15 @@ function referenceItem(item_id = "item-1"): ScienceReferenceItem {
 function response(overrides: Partial<ScienceReferenceResponse> = {}): ScienceReferenceResponse {
   return {
     profile: "science", activity_policy: "all_reference", classification_notice: "자동 분류 결과는 원문과 함께 확인하세요.",
-    filters: { unit: null, standard: null, activity: null, grade: null, region: null, district: null },
-    total: 7, total_items: 7, total_cases: 3, limit: 30, offset: 0, category: "",
+    filters: { unit: null, standard: null, activity: null, grade: null, region: null, district: null, q: null, topic: null, common: null },
+    total: 7, total_items: 7, total_cases: 3, common_items: 0, limit: 30, offset: 0, category: "",
     items: [referenceItem()],
     axes: {
       units: Array.from({ length: 23 }, (_, index) => ({ value: String(index + 1).padStart(2, "0"), label: index === 2 ? "열" : `단원 ${index + 1}`, item_count: index === 0 ? 0 : 2, case_count: 1 })),
       activities: ACTIVITY_IDS.map((value, index) => ({ value, label: index === 1 ? "실험평가" : `활동 ${index}`, item_count: 2, case_count: 1, tab: true })),
       grades: [{ value: 1, item_count: 7, case_count: 3 }],
       standards: [{ value: "[9과03-01]", item_count: 0, case_count: 0 }],
+      topics: [],
     },
     facets: { regions: [{ value: "서울", count: 3 }], districts: [{ value: "강남구", count: 3 }], action_tags: [] },
     subjects: [], interpretation: "조건에 맞은 항목입니다.", ...overrides,
@@ -186,6 +187,94 @@ describe("과학 수행평가 참고", () => {
       expect(readReferenceFilters(new URLSearchParams({ region, district: "광산구" })))
         .toMatchObject({ region: "", district: "" });
     }
+  });
+
+  function lastRequest() {
+    return Object.fromEntries(new URL(fetchMock.mock.lastCall![0], "http://localhost").searchParams);
+  }
+  function unitResponse(overrides: Partial<ScienceReferenceResponse> = {}) {
+    const base = response({ common_items: 512, ...overrides });
+    base.axes.topics = [
+      { value: "03-2", label: "열의 이동", item_count: 632, case_count: 400 },
+      { value: "03-3", label: "비열", item_count: 620, case_count: 390 },
+    ];
+    return base;
+  }
+
+  it("검색은 제출할 때만 요청하고, 결과로 화면을 옮기고, 지우면 전체로 돌아간다", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    navigation.query = "unit=03";
+    payload = unitResponse();
+    render(<ReferenceExplorer />);
+    await screen.findByRole("article");
+    const requests = fetchMock.mock.calls.length;
+    const box = screen.getByRole("searchbox", { name: "수행평가 제목·평가 개요 검색" });
+    fireEvent.change(box, { target: { value: "  비열 " } });
+    expect(fetchMock.mock.calls).toHaveLength(requests);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    fireEvent.submit(screen.getByRole("search"));
+    expect(await screen.findByText(/‘비열’ 검색 결과 7건/)).toBeInTheDocument();
+    // 검색으로 찾는 카드는 접지 않는다: "포트폴리오"를 찾으면 나와야 한다.
+    expect(lastRequest()).toEqual({ q: "비열", unit: "03", limit: "30", offset: "0" });
+    expect(screen.queryByRole("button", { name: /공통 과제/ })).not.toBeInTheDocument();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(decodeURIComponent(navigation.replace.mock.lastCall![0])).toBe("/references?q=비열&unit=03");
+
+    fireEvent.click(screen.getByRole("button", { name: "검색어 지우기" }));
+    await waitFor(() => expect(lastRequest()).not.toHaveProperty("q"));
+    expect(box).toHaveValue("");
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("단원을 고르면 소주제 버튼이 나오고, 단원을 바꾸면 고른 소주제가 풀린다", async () => {
+    payload = unitResponse();
+    render(<ReferenceExplorer />);
+    await screen.findByRole("article");
+    expect(screen.queryByRole("group", { name: "소주제로 좁히기" })).not.toBeInTheDocument();
+
+    const unit = screen.getByRole("combobox", { name: "단원" });
+    fireEvent.change(unit, { target: { value: "03" } });
+    const topics = within(await screen.findByRole("group", { name: "소주제로 좁히기" }));
+    expect(topics.getByRole("button", { name: "소주제 전체" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(topics.getByRole("button", { name: "비열 · 620" }));
+    await waitFor(() => expect(lastRequest()).toEqual({ unit: "03", topic: "03-3", limit: "30", offset: "0" }));
+    expect(topics.getByRole("button", { name: "비열 · 620" })).toHaveAttribute("aria-pressed", "true");
+    expect(topics.getByRole("button", { name: "소주제 전체" })).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.change(unit, { target: { value: "04" } });
+    await waitFor(() => expect(lastRequest()).toEqual({ unit: "04", common: "exclude", limit: "30", offset: "0" }));
+  });
+
+  it("단원 목록에서 공통 과제를 접고, 그것만 펼쳐 보고, 다시 접는다", async () => {
+    navigation.query = "unit=03";
+    payload = unitResponse();
+    render(<ReferenceExplorer />);
+    const fold = await screen.findByRole("button", { name: /공통 과제 512건 접어 둠/ });
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    expect(lastRequest()).toMatchObject({ unit: "03", common: "exclude" });
+    expect(navigation.replace.mock.lastCall![0]).toBe("/references?unit=03");
+
+    fireEvent.click(fold);
+    expect(await screen.findByRole("button", { name: /공통 과제 512건만 보는 중/ })).toHaveAttribute("aria-expanded", "true");
+    expect(lastRequest()).toMatchObject({ common: "only" });
+    expect(navigation.replace.mock.lastCall![0]).toBe("/references?unit=03&common=only");
+
+    // 펼친 채로 0건이 되어도 다시 접는 버튼은 남아야 한다.
+    payload = unitResponse({ common_items: 0, total_items: 0, total_cases: 0, items: [] });
+    fireEvent.change(screen.getByRole("combobox", { name: "성취기준" }), { target: { value: "[9과03-01]" } });
+    await screen.findByText("이 조합의 사례는 0건입니다.");
+    fireEvent.click(screen.getByRole("button", { name: /다시 접기/ }));
+    await waitFor(() => expect(lastRequest()).toMatchObject({ common: "exclude" }));
+  });
+
+  it("검색어·소주제·공통 과제를 URL에서 읽고 맞지 않는 값은 비운다", () => {
+    const read = (query: string) => readReferenceFilters(new URLSearchParams(query));
+    expect(read("unit=03&topic=03-3")).toMatchObject({ topic: "03-3", common: "" });
+    for (const query of ["topic=03-3", "unit=04&topic=03-3", "unit=03&topic=03-33"]) expect(read(query)).toMatchObject({ topic: "" });
+    expect(read("unit=03&common=only")).toMatchObject({ common: "only" });
+    for (const query of ["common=only", "unit=03&common=exclude", "unit=03&common=only&q=비열", "unit=03&common=only&topic=03-3"]) expect(read(query)).toMatchObject({ common: "" });
+    expect(read(`q=${"가".repeat(120)}`).q).toHaveLength(100);
   });
 
   it("더 보기 오류 후 재시도에서도 중복 없이 이어 붙인다", async () => {

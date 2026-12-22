@@ -213,6 +213,9 @@ class ScienceFilters(StrictModel):
     grade: int | None
     region: str | None
     district: str | None
+    q: str | None
+    topic: str | None
+    common: str | None
 
 
 class AxisCount(StrictModel):
@@ -234,6 +237,7 @@ class ScienceAxes(StrictModel):
     activities: list[ActivityCount]
     grades: list[AxisCount]
     standards: list[AxisCount]
+    topics: list[LabeledAxisCount]
 
 
 class CuratedCaseListResponse(StrictModel):
@@ -246,6 +250,7 @@ class CuratedCaseListResponse(StrictModel):
     total: int
     total_items: int
     total_cases: int
+    common_items: int
     limit: int
     offset: int
     axes: ScienceAxes

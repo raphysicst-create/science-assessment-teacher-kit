@@ -159,13 +159,15 @@ export type ScienceReferenceResponse = {
   filters: {
     unit: string | null; standard: string | null; activity: string | null;
     grade: number | null; region: string | null; district: string | null;
+    q: string | null; topic: string | null; common: "exclude" | "only" | null;
   };
-  total: number; total_items: number; total_cases: number; limit: number; offset: number; category: string;
+  total: number; total_items: number; total_cases: number; common_items: number; limit: number; offset: number; category: string;
   items: ScienceReferenceItem[];
   axes: {
     units: AxisFacet[]; activities: ActivityFacet[];
     grades: Array<{ value: number; item_count: number; case_count: number }>;
     standards: Array<{ value: string; item_count: number; case_count: number }>;
+    topics: AxisFacet[];
   };
   facets: FacetResponse; subjects: SubjectItem[]; interpretation: string;
 };

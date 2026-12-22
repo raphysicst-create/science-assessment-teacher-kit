@@ -4,11 +4,14 @@ Used by both reference endpoints; verify with test_science_reference_api.py.
 """
 
 import re
+import unicodedata
 
 from fastapi import HTTPException
 
+from app.science_topics import TOPIC_LABELS
 from app.settings import HIGH_ACCURACY_ACTIVITIES, activity_tab_policy, science_axes
 
+QUERY_MAX_LENGTH = 100
 STANDARD_PATTERN = re.compile(r"(?:\[9과\d{2}-\d{2}\]|9과\d{2}-\d{2})")
 
 
@@ -25,6 +28,21 @@ def integer_parameter(value: str, name: str, minimum: int, maximum: int | None) 
     return number
 
 
+def group_parameters(unit: str | None, topic: str | None, common: str | None) -> dict:
+    """Subtopics and course-wide tasks are only defined inside one unit's cards."""
+    if topic is not None:
+        if topic not in TOPIC_LABELS:
+            reject("소주제는 소주제 목록에 있는 값이어야 합니다.")
+        if unit != topic[:2]:
+            reject("소주제를 선택하려면 같은 단원을 함께 지정해야 합니다.")
+    if common is not None:
+        if common not in ("exclude", "only"):
+            reject("공통 과제 값은 exclude 또는 only여야 합니다.")
+        if unit is None:
+            reject("공통 과제를 나누려면 단원을 함께 지정해야 합니다.")
+    return {"topic": topic, "common": common}
+
+
 def science_query(
     unit: str | None = None,
     standard: str | None = None,
@@ -33,6 +51,9 @@ def science_query(
     grade: str | None = None,
     region: str | None = None,
     district: str | None = None,
+    q: str | None = None,
+    topic: str | None = None,
+    common: str | None = None,
     limit: str = "30",
     offset: str = "0",
 ) -> dict:
@@ -58,6 +79,10 @@ def science_query(
             reject("단원과 성취기준은 같은 영역이어야 합니다.")
     if district and not region:
         reject("시군구를 선택하려면 시도를 함께 지정해야 합니다.")
+    # 맥에서 복사한 글은 자모가 풀려 있을 수 있어 한 글자로 합친다.
+    q = unicodedata.normalize("NFC", q or "").strip()
+    if len(q) > QUERY_MAX_LENGTH:
+        reject(f"검색어는 {QUERY_MAX_LENGTH}자까지 쓸 수 있습니다.")
     return {
         "unit": unit,
         "standard": standard,
@@ -65,6 +90,8 @@ def science_query(
         "grade": integer_parameter(grade, "학년", 1, 2) if grade is not None else None,
         "region": region or None,
         "district": district or None,
+        "q": q or None,
+        **group_parameters(unit, topic, common),
         "limit": integer_parameter(limit, "조회 개수", 1, 30),
         "offset": integer_parameter(offset, "시작 위치", 0, None),
     }

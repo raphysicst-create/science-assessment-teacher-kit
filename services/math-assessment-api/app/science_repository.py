@@ -11,7 +11,8 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
-from app.repository import CatalogRepository
+from app.repository import CatalogRepository, like_pattern, search_tokens
+from app.science_topics import TOPIC_LABELS, card_topics, is_common_task
 from app.settings import HIGH_ACCURACY_ACTIVITIES, activity_tab_policy, science_axes
 
 CLASSIFICATION_NOTICE = (
@@ -25,17 +26,32 @@ ITEM_JOINS = """
     FROM assessment_items item
     JOIN cases ON cases.case_id = item.case_id
 """
-FILTER_NAMES = ("unit", "standard", "activity", "grade", "region", "district")
+FILTER_NAMES = (
+    "unit",
+    "standard",
+    "activity",
+    "grade",
+    "region",
+    "district",
+    "q",
+    "topic",
+    "common",
+)
 # 계층 필터: 단원을 바꾸면 성취기준 선택이, 시·도를 바꾸면 시·군·구 선택이 풀린다(화면 동작).
 # 그래서 상위 축의 수는 하위 선택을 빼고 센다. 그 밖의 축은 자기 축만 뺀다.
 FACET_EXCLUSIONS = {
-    "units": ("unit", "standard"),
+    "units": ("unit", "standard", "topic", "common"),
     "activities": ("activity",),
     "grades": ("grade",),
     "standards": ("standard",),
     "regions": ("region", "district"),
     "districts": ("district",),
+    "topics": ("topic", "common"),
 }
+CARD_TEXT = "item.title || char(10) || item.overview"
+# 세 글자부터는 띄어쓰기를 무시한다("상태변화" = "상태 변화"). 두 글자까지 붙이면
+# "이온"이 "관계없이 온도"에서 잡힌다.
+SPACING_FREE_LENGTH = 3
 
 
 def has_axes(connection) -> bool:
@@ -44,6 +60,48 @@ def has_axes(connection) -> bool:
             "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='assessment_item_axes'"
         ).fetchone()
         is not None
+    )
+
+
+def text_predicates(query: str) -> tuple[list, list]:
+    """Every word of the query must appear in the card's title or overview."""
+    clauses, parameters = [], []
+    for token in search_tokens(query) or [query]:
+        text = CARD_TEXT
+        if len(token) >= SPACING_FREE_LENGTH:
+            text = f"replace({CARD_TEXT}, ' ', '')"
+        clauses.append(f"{text} LIKE ? ESCAPE '\\'")
+        parameters.append(like_pattern(token))
+    return clauses, parameters
+
+
+@lru_cache(maxsize=32)
+def unit_groups(path: Path, stamp: tuple[int, int], unit: str) -> dict:
+    """Item ids of one unit by subtopic id, and its course-wide tasks under "common"."""
+    groups = {topic: set() for topic in TOPIC_LABELS if topic[:2] == unit}
+    groups["common"] = set()
+    with closing(CatalogRepository(path).connect()) as connection:
+        rows = connection.execute(
+            "SELECT item.item_id, item.title, item.overview FROM assessment_item_axes axis "
+            "JOIN assessment_items item ON item.item_id = axis.item_id "
+            "WHERE axis.axis = 'unit' AND axis.value = ? AND axis.status = 'confirmed'",
+            (unit,),
+        )
+        for item_id, title, overview in rows:
+            for topic in card_topics(unit, title, overview):
+                groups[topic].add(item_id)
+            if is_common_task(unit, title, overview):
+                groups["common"].add(item_id)
+    return groups
+
+
+def group_predicate(filters: dict, name: str) -> tuple[str, str]:
+    groups = filters["groups"]
+    members = groups[filters["topic"] if name == "topic" else "common"]
+    negated = "NOT " if name == "common" and filters["common"] == "exclude" else ""
+    return (
+        f"item.item_id {negated}IN (SELECT value FROM json_each(?))",
+        json.dumps(sorted(members)),
     )
 
 
@@ -65,6 +123,14 @@ def item_predicates(filters: dict, excluded=()) -> tuple[str, list]:
         elif name == "standard":
             clauses.append("EXISTS (SELECT 1 FROM json_each(item.standards_json) WHERE value=?)")
             parameters.append(value)
+        elif name == "q":
+            words, patterns = text_predicates(value)
+            clauses.extend(words)
+            parameters.extend(patterns)
+        elif name in ("topic", "common"):
+            clause, members = group_predicate(filters, name)
+            clauses.append(clause)
+            parameters.append(members)
         else:
             table = "item" if name == "grade" else "cases"
             clauses.append(f"{table}.{name} = ?")
@@ -191,6 +257,31 @@ def axis_facets(connection, filters: dict) -> dict:
     }
 
 
+def topic_facet(connection, filters: dict) -> tuple[list, int]:
+    """Counts per subtopic, and how many course-wide tasks the same filters hold."""
+    groups = filters["groups"]
+    if not groups:
+        return [], 0
+    where, parameters = item_predicates(filters, FACET_EXCLUSIONS["topics"])
+    cases = dict(
+        connection.execute(
+            f"SELECT item.item_id, item.case_id {ITEM_JOINS} WHERE {where}", parameters
+        ).fetchall()
+    )
+    found = {name: members & cases.keys() for name, members in groups.items()}
+    common = found.pop("common")
+    topics = [
+        {
+            "value": topic,
+            "label": TOPIC_LABELS[topic],
+            "item_count": len(items),
+            "case_count": len({cases[item_id] for item_id in items}),
+        }
+        for topic, items in found.items()
+    ]
+    return topics, len(common)
+
+
 def location_facets(connection, filters: dict) -> dict:
     result = {"action_tags": []}
     for name in ("region", "district"):
@@ -236,6 +327,11 @@ def item_cards(connection, rows: list) -> list:
     return cards
 
 
+def with_groups(path: Path, stamp: tuple[int, int], filters: dict) -> dict:
+    unit = filters["unit"]
+    return {**filters, "groups": unit_groups(path, stamp, unit) if unit else {}}
+
+
 @lru_cache(maxsize=128)
 def filter_summary(path: Path, stamp: tuple[int, int], policy: str, applied: tuple) -> dict:
     """Totals and facet counts for one filter set; every page of it shares them.
@@ -243,18 +339,20 @@ def filter_summary(path: Path, stamp: tuple[int, int], policy: str, applied: tup
     ``stamp`` (mtime, size) and ``policy`` are only here to key the cache, so a
     replaced database or a changed tab policy is never answered from old counts.
     """
-    filters = dict(applied)
+    filters = with_groups(path, stamp, dict(applied))
     where, parameters = item_predicates(filters)
     with closing(CatalogRepository(path).connect()) as connection:
         items, cases = connection.execute(
             f"SELECT COUNT(*), COUNT(DISTINCT item.case_id) {ITEM_JOINS} WHERE {where}",
             parameters,
         ).fetchone()
+        topics, common_items = topic_facet(connection, filters)
         return {
             "total": items,
             "total_items": items,
             "total_cases": cases,
-            "axes": axis_facets(connection, filters),
+            "common_items": common_items,
+            "axes": {**axis_facets(connection, filters), "topics": topics},
             "facets": location_facets(connection, filters),
         }
 
@@ -262,11 +360,12 @@ def filter_summary(path: Path, stamp: tuple[int, int], policy: str, applied: tup
 class ScienceRepository(CatalogRepository):
     def reference_page(self, query: dict) -> dict:
         filters = {name: query[name] for name in FILTER_NAMES}
-        where, parameters = item_predicates(filters)
-        stamp = self.database_path.stat()
+        status = self.database_path.stat()
+        stamp = (status.st_mtime_ns, status.st_size)
         with closing(self.connect()) as connection:
             if not has_axes(connection):
                 raise HTTPException(status_code=503, detail="과학판 축 자료가 준비되지 않았습니다.")
+            where, parameters = item_predicates(with_groups(self.database_path, stamp, filters))
             # Page on ids first: sorting whole rows drags every card's source HTML along.
             rows = connection.execute(
                 "WITH page AS MATERIALIZED ("
@@ -294,7 +393,7 @@ class ScienceRepository(CatalogRepository):
                 "items": item_cards(connection, rows),
                 **filter_summary(
                     self.database_path,
-                    (stamp.st_mtime_ns, stamp.st_size),
+                    stamp,
                     activity_tab_policy(),
                     tuple(filters.items()),
                 ),

@@ -1,5 +1,11 @@
 // Validate reference URL filters against science-axes-v2. Verify: npm run test:web.
-export type ReferenceFilters = { unit: string; standard: string; activity: string; grade: string; region: string; district: string };
+export type ReferenceFilters = {
+  q: string; unit: string; standard: string; topic: string; activity: string; grade: string; region: string; district: string;
+  /** "only" while the folded course-wide tasks (portfolio, worksheet, participation) are open. */
+  common: string;
+};
+
+export const QUERY_MAX_LENGTH = 100;
 
 // Number of 2022 standards in units 01-23 (data/reference/science_axes.json).
 const STANDARD_COUNTS = [3,5,3,4,4,3,4,3,5,4,4,3,5,4,4,6,4,3,4,3,5,2,2];
@@ -20,13 +26,24 @@ export function readReferenceFilters(parameters: { get: (name: string) => string
   const region = parameters.get("region") ?? "";
   const district = parameters.get("district") ?? "";
   const safeUnit = /^(0[1-9]|1\d|2[0-3])$/.test(unit) ? unit : "";
+  const q = (parameters.get("q") ?? "").trim().slice(0, QUERY_MAX_LENGTH);
+  const topic = parameters.get("topic") ?? "";
+  const safeTopic = safeUnit && /^\d{2}-\d$/.test(topic) && topic.startsWith(safeUnit) ? topic : "";
   const safeRegion = REGION_PATTERN.test(region) ? region : "";
   return {
+    q,
     unit: safeUnit,
     standard: validStandard(standard) && (!safeUnit || standard.slice(3, 5) === safeUnit) ? standard : "",
+    topic: safeTopic,
     activity: ACTIVITY_IDS.has(activity) ? activity : "",
     grade: grade === "1" || grade === "2" ? grade : "",
     region: safeRegion,
     district: safeRegion && /^[가-힣][가-힣 ·-]{0,39}$/u.test(district) ? district : "",
+    common: canFoldCommon({ q, unit: safeUnit, topic: safeTopic }) && parameters.get("common") === "only" ? "only" : "",
   };
+}
+
+/** Course-wide tasks are folded only while browsing a unit: a search or a subtopic asks for exact cards. */
+export function canFoldCommon({ q, unit, topic }: Pick<ReferenceFilters, "q" | "unit" | "topic">) {
+  return Boolean(unit && !q && !topic);
 }
