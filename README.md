@@ -9,8 +9,8 @@ Node.js 24 이상, pnpm 11, Python 3.12 이상이 필요합니다. 아래 예시
 Windows에서 프로젝트를 외장 드라이브에 둘 때는 NTFS를 사용하세요. exFAT에서는 pnpm의 의존성 링크 설치가 실패할 수 있습니다.
 
 ```powershell
-git clone https://github.com/raphysicst-create/math-assessment-teacher-kit.git
-cd math-assessment-teacher-kit
+git clone https://github.com/raphysicst-create/science-assessment-teacher-kit.git
+cd science-assessment-teacher-kit
 pnpm install --frozen-lockfile
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r services/math-assessment-api/requirements.txt
@@ -65,11 +65,13 @@ macOS·Linux에서는 `npm.cmd` 대신 `npm`을 사용합니다. 내부 패키�
 | 검색 API와 DB 연결 읽기 | `services/math-assessment-api/app/` |
 | 제목, 과목 경계, 배점, 원문 표의 검증 로직 읽기 | `scripts/`의 수집·추출·감사 코드 |
 
+공개 DB를 새로 만들어 배포할 때는 `apps/math-assessment-web/app/lib/site.ts`의 `DATA_UPDATED_ON`도 그날 날짜로 고칩니다. 화면 머리글과 자료 안내에 보이는 "자료 기준" 날짜입니다. 화면만 고친 배포에서는 바꾸지 않습니다.
+
 ## 이용 범위와 도움 요청
 
 이 저장소의 자체 소스코드, 안내 문서, 가상 예제는 MIT 라이선스로 이용할 수 있습니다. 의존 패키지의 권리는 각 패키지 라이선스를 따릅니다. 운영 서비스의 학교 자료와 데이터베이스는 별도로 관리합니다. [MIT 라이선스](LICENSE) · [출처와 공개 기준](docs/SOURCE_POLICY.md)
 
-운영자는 GitHub `raphysicst-create`입니다. 설치·추출 오류와 정정·삭제 요청은 GitHub 이슈로 접수합니다. 사용 중인 운영체제, Node.js와 Python 버전, 실행 명령과 오류 메시지 또는 학교알리미 출처 링크와 문제의 표 위치를 남겨 주세요. [문의·정정·삭제 요청](https://github.com/raphysicst-create/math-assessment-teacher-kit/issues)
+운영자는 GitHub `raphysicst-create`입니다. 설치·추출 오류와 정정·삭제 요청은 GitHub 이슈로 접수합니다. 사용 중인 운영체제, Node.js와 Python 버전, 실행 명령과 오류 메시지 또는 학교알리미 출처 링크와 문제의 표 위치를 남겨 주세요. [문의·정정·삭제 요청](https://github.com/raphysicst-create/science-assessment-teacher-kit/issues)
 
 이 사이트는 「수학 수행평가 아이디어 아카이브」(서아인, MIT 라이선스)를 바탕으로 만든 과학판입니다.
 

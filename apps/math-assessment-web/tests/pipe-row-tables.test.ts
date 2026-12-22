@@ -68,6 +68,19 @@ describe("| 문단으로 남은 원문 표 복원", () => {
     expect(row.cells[1].colSpan).toBe(2);
   });
 
+  it("표제어로 시작하는 채점기준 문장은 표제어로 보지 않고 제 칸에 둔다", () => {
+    const { document } = render(`<p>| 평가 요소 | 채점기준 | 배점 |</p>
+<p>| 세포호흡의 의미를 이해하는가? | 평가 요소의 4가지 내용을 모두 만족함. | 6 |</p>
+<p>| 평가 요소의 3가지 내용을 만족함. | 5 |</p>
+<p>| 채점 요소 2개를 만족함. | 4 |</p>
+<p>| 평가 방법 | 서술·논술 |</p>`);
+    const rows = Array.from(document.querySelectorAll("tr"));
+
+    expect(rows[1].cells[0].rowSpan).toBe(3);
+    expect(rows[2].cells[1].colSpan).toBe(1);
+    expect(rows[4].cells[1].colSpan).toBe(2);
+  });
+
   it("| 가 한 줄뿐인 문단이나 일반 문단은 표로 바꾸지 않는다", () => {
     const html = "<p>점수 | 10점 |</p><p>일반 안내 문장</p>";
     const { result, document } = render(html);

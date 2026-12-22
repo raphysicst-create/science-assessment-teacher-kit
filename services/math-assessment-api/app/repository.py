@@ -39,6 +39,22 @@ def like_pattern(value: str) -> str:
     return f"%{escaped}%"
 
 
+def row_has_rubric(row: sqlite3.Row) -> bool:
+    """Answer lists with the same rule the detail view uses to show a rubric.
+
+    The science builder stores no separate rubric HTML, so its character count is
+    always 0 and the answer has to come from the packaged source HTML.
+    """
+
+    if int(row["rubric_html_char_count"]) > 0:
+        return True
+    payload = row["source_html_zlib"] if "source_html_zlib" in row.keys() else None
+    if payload is None:
+        return False
+    source_html = restore_escaped_table_rows(zlib.decompress(payload).decode("utf-8"))
+    return bool(rubric_tables_from_source_html(source_html))
+
+
 class CatalogRepository:
     def __init__(self, database_path: Path) -> None:
         self.database_path = database_path
@@ -98,6 +114,7 @@ class CatalogRepository:
         """Return public and review-only item counts from the compact catalog."""
         empty: dict[str, object] = {
             "public_cases": 0,
+            "public_schools": 0,
             "public_items": 0,
             "excluded_items": 0,
             "excluded_reasons": {},
@@ -122,15 +139,16 @@ class CatalogRepository:
                     """
                 ).fetchone()[0]
             )
-            public_cases = int(
-                connection.execute(
-                    """
-                    SELECT COUNT(DISTINCT case_id) FROM assessment_items
+            public_cases, public_schools = connection.execute(
+                """
+                SELECT COUNT(*), COUNT(DISTINCT region || '|' || district || '|' || school_name)
+                FROM cases WHERE case_id IN (
+                    SELECT case_id FROM assessment_items
                     WHERE extraction_status = 'bounded'
                       AND title_basis IN ('table', 'heading')
-                    """
-                ).fetchone()[0]
-            )
+                )
+                """
+            ).fetchone()
             reason_rows = connection.execute(
                 """
                 SELECT extraction_status, COUNT(*) AS count
@@ -148,6 +166,7 @@ class CatalogRepository:
         }
         return {
             "public_cases": public_cases,
+            "public_schools": public_schools,
             "public_items": public_items,
             "excluded_items": sum(excluded_reasons.values()),
             "excluded_reasons": excluded_reasons,
@@ -384,7 +403,7 @@ class CatalogRepository:
                 """
                 SELECT item_id, item_order, title, title_raw, title_basis,
                        extraction_status, overview, method, timing, score,
-                       weight, standards_json, rubric_html_char_count
+                       weight, standards_json, rubric_html_char_count, source_html_zlib
                 FROM assessment_items
                 WHERE case_id = ?
                   AND extraction_status = 'bounded'
@@ -848,6 +867,6 @@ class CatalogRepository:
             "standards": [
                 str(value) for value in parse_json_list(row["standards_json"])
             ],
-            "has_rubric": source_available and int(row["rubric_html_char_count"]) > 0,
+            "has_rubric": source_available and row_has_rubric(row),
             "source_available": source_available,
         }

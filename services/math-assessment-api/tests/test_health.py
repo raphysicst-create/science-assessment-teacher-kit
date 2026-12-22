@@ -57,6 +57,13 @@ def test_product_metadata_keeps_raw_documents_out_of_contract(science_demo) -> N
               AND title_basis IN ('table', 'heading')
             """
         ).fetchone()[0]
+        expected_public_schools = connection.execute(
+            """
+            SELECT COUNT(DISTINCT region || district || school_name) FROM cases
+            WHERE case_id IN (SELECT case_id FROM assessment_items
+                              WHERE extraction_status = 'bounded')
+            """
+        ).fetchone()[0]
         expected_items = connection.execute(
             "SELECT COUNT(*) FROM assessment_items"
         ).fetchone()[0]
@@ -64,6 +71,7 @@ def test_product_metadata_keeps_raw_documents_out_of_contract(science_demo) -> N
     assert payload["catalog_subject_groups"] == expected_groups
     assert payload["public_cases"] == expected_public_cases
     assert payload["public_items"] == expected_public_items
+    assert payload["public_schools"] == expected_public_schools > 0
     assert payload["excluded_items"] == expected_items - expected_public_items
     assert sum(payload["excluded_reasons"].values()) == payload["excluded_items"]
     assert "raw_path" not in payload
@@ -74,3 +82,4 @@ def test_product_metadata_keeps_raw_documents_out_of_contract(science_demo) -> N
     info = openapi.json()["info"]
     assert info["title"] == payload["product"] + " API"
     assert info["contact"] == {"name": OPERATOR_GITHUB, "url": CONTACT_URL}
+    assert CONTACT_URL.endswith("/science-assessment-teacher-kit/issues")

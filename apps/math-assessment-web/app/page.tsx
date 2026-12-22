@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "./SiteLink";
-import { fetchCatalog, type ScienceReferenceResponse } from "./lib/catalog-api";
+import { fetchCatalog, type ProductMetadata } from "./lib/catalog-api";
 
 const workflow = [
   {
@@ -26,12 +26,12 @@ export default function Home() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchCatalog<ScienceReferenceResponse>("references?limit=1", controller.signal)
+    fetchCatalog<ProductMetadata>("meta", controller.signal)
       .then((payload) => {
-        if (controller.signal.aborted || payload.profile !== "science") return;
+        if (controller.signal.aborted || !payload.catalog_ready) return;
         setMetrics([
-          { value: payload.total_items, label: "전체 수행평가 항목" },
-          { value: payload.total_cases, label: "전체 사례" },
+          { value: payload.public_items, label: "전체 수행평가 항목" },
+          { value: payload.public_cases, label: "전체 사례" },
         ].filter(({ value }) => Number.isSafeInteger(value) && value >= 0));
       })
       .catch(() => { /* Keep metrics hidden when the API is unavailable. */ });

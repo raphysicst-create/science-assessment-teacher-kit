@@ -267,6 +267,7 @@ class ProductMetadata(StrictModel):
     catalog_cases: int = Field(ge=0)
     catalog_subject_groups: int = Field(ge=0)
     public_cases: int = Field(ge=0)
+    public_schools: int = Field(ge=0)
     public_items: int = Field(ge=0)
     excluded_items: int = Field(ge=0)
     excluded_reasons: dict[str, int]

@@ -15,7 +15,7 @@ from pathlib import Path
 
 PRODUCT_NAME = "중학교 과학 수행평가 아카이브"
 OPERATOR_GITHUB = "raphysicst-create"
-CONTACT_URL = "https://github.com/raphysicst-create/math-assessment-teacher-kit/issues"
+CONTACT_URL = "https://github.com/raphysicst-create/science-assessment-teacher-kit/issues"
 
 _CATALOG_MATERIALIZATION_LOCK = threading.Lock()
 _DETAIL_MATERIALIZATION_LOCK = threading.Lock()

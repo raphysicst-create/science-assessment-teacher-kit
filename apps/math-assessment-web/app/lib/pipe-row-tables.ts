@@ -9,8 +9,9 @@
 
 const MIN_ROWS = 2;
 // First cells that open a new block, so they never sit under a rowspan above.
+// "평가 요소의 3가지를 만족함" or "채점 요소 4개를 …" is a criterion, not such a label.
 const BLOCK_LABEL =
-  /^(?:수행\s*과제|과제\s*명|평가\s*(?:요소|방법|기준|시기|영역|유형|내용|도구)|채점\s*(?:요소|기준)|성취\s*기준|성취\s*수준|배점|비고|유의\s*사항|핵심\s*아이디어|교육\s*과정)/;
+  /^(?:수행\s*과제|과제\s*명|평가\s*(?:방법|시기|영역|유형|내용|도구)|(?:평가|채점)\s*(?:요소|기준)(?![의를을에이가은는]|\s*\d+\s*(?:개|가지))|성취\s*기준|성취\s*수준|배점|비고|유의\s*사항|핵심\s*아이디어|교육\s*과정)/;
 
 type PipeRow = { cells: string[]; element: HTMLElement };
 

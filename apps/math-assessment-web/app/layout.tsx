@@ -7,7 +7,7 @@ import "katex/dist/katex.min.css";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 import VisitorCounter from "./VisitorCounter";
-import { BLOG_LABEL, BLOG_URL, CONTACT_LABEL, CONTACT_URL, OPERATOR_NAME, OPERATOR_URL, ORIGINAL_WORK_NOTICE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "./lib/site";
+import { BLOG_LABEL, BLOG_URL, CONTACT_LABEL, CONTACT_URL, DATA_UPDATED_LABEL, OPERATOR_NAME, OPERATOR_URL, ORIGINAL_WORK_NOTICE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "./lib/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -33,18 +33,6 @@ const navigation = [
   { href: "/sources", label: "자료 안내" },
 ];
 
-function releaseDateLabel() {
-  const parts = new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    year: "2-digit",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const value = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value ?? "00";
-  return `${value("year")}.${value("month")}.${value("day")}`;
-}
-
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ko" data-scroll-behavior="smooth">
@@ -60,7 +48,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                   <circle cx="20" cy="22" r="2.35" fill="#38bdf8" />
                 </svg>
                 <span>{SITE_NAME}</span>
-                <small className="brandUpdatedAt">업데이트 {releaseDateLabel()}</small>
+                <small className="brandUpdatedAt">자료 기준 {DATA_UPDATED_LABEL}</small>
               </Link>
               <a className="brandBlog" href={BLOG_URL} target="_blank" rel="noopener">블로그 · {BLOG_LABEL}</a>
             </div>

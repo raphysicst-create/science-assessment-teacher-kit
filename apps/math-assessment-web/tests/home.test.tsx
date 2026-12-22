@@ -6,7 +6,7 @@ import Home from "../app/page";
 beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ profile: "science", total_items: 1234, total_cases: 56 }),
+    json: async () => ({ catalog_ready: true, public_items: 1234, public_cases: 56 }),
   }));
 });
 
@@ -23,7 +23,7 @@ describe("과학 아카이브 시작 화면", () => {
     expect(await screen.findByText("1,234")).not.toBeNull();
     expect(screen.getByText("56")).not.toBeNull();
     expect(screen.getByText("미검출은 미개설이 아닙니다.")).not.toBeNull();
-    expect(fetch).toHaveBeenCalledWith("/api/v1/references?limit=1", expect.any(Object));
+    expect(fetch).toHaveBeenCalledWith("/api/v1/meta", expect.any(Object));
   });
 
   it("단원×활동 찾기와 사례 비교로 이동할 수 있다", () => {
@@ -36,9 +36,9 @@ describe("과학 아카이브 시작 화면", () => {
 
   it.each([
     {},
-    { profile: "science" },
-    { profile: "science", total_items: null, total_cases: -1 },
-    { profile: "other", total_items: 1234, total_cases: 56 },
+    { catalog_ready: true },
+    { catalog_ready: true, public_items: null, public_cases: -1 },
+    { catalog_ready: false, public_items: 0, public_cases: 0 },
   ])("집계가 없거나 유효하지 않으면 숫자 영역을 숨긴다 %j", async (payload) => {
     const json = vi.fn().mockResolvedValue(payload);
     vi.mocked(fetch).mockResolvedValue({ ok: true, json } as unknown as Response);
@@ -65,7 +65,7 @@ describe("과학 아카이브 시작 화면", () => {
   it("API의 0을 표시하고 누락된 집계만 숨긴다", async () => {
     vi.mocked(fetch).mockResolvedValue({
       ok: true,
-      json: async () => ({ profile: "science", total_items: 0 }),
+      json: async () => ({ catalog_ready: true, public_items: 0 }),
     } as Response);
     render(<Home />);
 

@@ -238,6 +238,7 @@ export type ProductMetadata = {
   catalog_cases: number;
   catalog_subject_groups: number;
   public_cases: number;
+  public_schools: number;
   public_items: number;
   excluded_items: number;
   excluded_reasons: Record<string, number>;
@@ -249,6 +250,14 @@ export function apiParameters(values: Record<string, string | number | boolean |
     if (value !== undefined && value !== "") parameters.set(key, String(value));
   }
   return parameters.toString();
+}
+
+/** Keeps the HTTP status, so a missing record can be told from a failed request. */
+export class CatalogError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "CatalogError";
+  }
 }
 
 const TRANSIENT_RESPONSE_STATUSES = new Set([500, 502, 503, 504]);
@@ -282,7 +291,7 @@ export async function fetchCatalog<T>(path: string, signal?: AbortSignal): Promi
     const payload = await response.json().catch(() => null);
     const mayRetry = TRANSIENT_RESPONSE_STATUSES.has(response.status) && attempt < 2;
     if (!mayRetry) {
-      throw new Error(payload?.detail ?? "자료를 불러오지 못했습니다.");
+      throw new CatalogError(payload?.detail ?? "자료를 불러오지 못했습니다.", response.status);
     }
     await waitForRetry(300 * 2 ** attempt, signal);
   }

@@ -577,6 +577,10 @@ a { color: inherit; }
 .errorPanel p,
 .emptyPanel p { margin: 0.2rem 0 0; color: var(--muted); }
 .errorPanel { border-color: #d69a82; background: #fff5ef; }
+.compareFailures { min-height: 0; padding: 1.1rem 1.3rem; display: block; text-align: left; }
+.compareFailures ul { margin: 0.7rem 0; padding: 0; display: grid; gap: 0.4rem; list-style: none; }
+.compareFailures li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.compareFailures button { min-height: 2.75rem; padding: 0.5rem 0.8rem; border: 1px solid #d69a82; border-radius: 0.4rem; color: var(--ink); background: white; font: inherit; font-size: 0.8rem; font-weight: 800; cursor: pointer; }
 @keyframes catalog-spin { to { transform: rotate(360deg); } }
 
 .sampleWarning {
@@ -959,6 +963,12 @@ a { color: inherit; }
 .officialSourceFooter { margin-top: 0.9rem; padding-top: 0.8rem; display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; border-top: 1px solid #e0e5e2; }
 .officialSourceFooter p { max-width: 70%; margin: 0; color: var(--muted); font-size: 0.65rem; }
 .officialSourceFooter a { flex: 0 0 auto; color: var(--forest); font-size: 0.7rem; font-weight: 900; text-underline-offset: 0.2rem; }
+.sourceList { min-width: 0; }
+.sourceListEmpty { margin: 0; color: var(--muted); font-size: 0.8rem; }
+.sourceSearch { margin-bottom: 0.8rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.sourceSearch label { font-size: 0.8rem; font-weight: 800; }
+.sourceSearch input { min-width: 0; min-height: 2.75rem; flex: 1 1 14rem; padding: 0.5rem 0.75rem; border: 1px solid #c7d0cb; border-radius: 0.4rem; color: var(--ink); background: white; font: inherit; }
+.sourceSearch span { color: var(--muted); font-size: 0.8rem; }
 .registryVersion { margin: 0.8rem 0 0; color: var(--muted); text-align: right; font-size: 0.65rem; }
 
 .reviewPage { width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding-bottom: 96px; }
@@ -1318,7 +1328,7 @@ a { color: inherit; }
 .comparisonTable th, .comparisonTable td { padding: 0.75rem; border-right: 1px solid #d7dfda; border-bottom: 1px solid #d7dfda; vertical-align: top; text-align: left; font-size: 0.72rem; line-height: 1.55; }
 .comparisonTable thead th { min-width: 230px; color: white; background: var(--forest); }
 .comparisonTable thead th:first-child, .comparisonTable tbody th { min-width: 110px; color: var(--forest); background: #edf4ef; font-weight: 900; }
-.comparisonTable thead button { margin-top: 0.5rem; display: block; border: 0; color: #d9eee4; background: transparent; font: inherit; font-size: 0.64rem; font-weight: 900; cursor: pointer; }
+.comparisonTable thead button { margin-top: 0.5rem; display: block; border: 0; color: var(--forest); background: transparent; font: inherit; font-size: 0.64rem; font-weight: 900; cursor: pointer; }
 .emptyValue { color: var(--muted); font-style: italic; }
 .comparisonSources { margin-top: 1.2rem; }
 .comparisonSources > div:last-child { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1rem; align-items: start; }

@@ -7,7 +7,7 @@ from typing import Annotated, Final
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 
 from app.repository import CatalogRepository
-from app.request_guard import client_key, limiter
+from app.request_guard import BUCKET_LIMITS, client_key, limiter, request_bucket
 from app.schemas import (
     AssessmentItemDetail,
     CaseDetailResponse,
@@ -39,6 +39,11 @@ SERVICE_VERSION: Final = "0.3.0"
 INTERPRETATION_CAUTION: Final = (
     "평가계획에서 과목이 발견되지 않았다는 사실은 학교가 과목을 개설하지 않았다는 뜻이 아닙니다."
 )
+# The catalog only changes with a deployment.  The CDN answers repeats for a day;
+# browsers re-ask after five minutes so a correction shows up soon after release.
+# A local review server keeps no-store, because its database can change in place.
+BROWSER_CACHE: Final = "public, max-age=300"
+CDN_CACHE: Final = "public, max-age=86400, stale-while-revalidate=86400"
 
 app = FastAPI(
     title=f"{PRODUCT_NAME} API",
@@ -58,15 +63,9 @@ async def add_security_headers(request: Request, call_next) -> Response:
     """API 응답이 브라우저에서 문서나 프레임으로 오용되지 않도록 제한한다."""
     path = request.url.path
     if path.startswith("/api/v1/"):
-        if path.endswith("/detail") or "/assessment-items/" in path:
-            limit = 40
-        elif path in {"/api/v1/cases", "/api/v1/references"}:
-            limit = 70
-        elif path == "/api/v1/visitors":
-            limit = 12
-        else:
-            limit = 150
-        if not limiter.allow(client_key(dict(request.headers), path), limit=limit):
+        bucket = request_bucket(path)
+        key = client_key(dict(request.headers), bucket)
+        if not limiter.allow(key, limit=BUCKET_LIMITS[bucket]):
             return Response(
                 content=json.dumps(
                     {"detail": "요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요."},
@@ -74,7 +73,7 @@ async def add_security_headers(request: Request, call_next) -> Response:
                 ),
                 status_code=429,
                 media_type="application/json",
-                headers={"Retry-After": "60"},
+                headers={"Retry-After": "60", "Cache-Control": "no-store"},
             )
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
@@ -82,6 +81,12 @@ async def add_security_headers(request: Request, call_next) -> Response:
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+    cacheable = request.method == "GET" and path.startswith("/api/v1/")
+    if os.environ.get("VERCEL") and cacheable and response.status_code == 200:
+        response.headers["Cache-Control"] = BROWSER_CACHE
+        response.headers["Vercel-CDN-Cache-Control"] = CDN_CACHE
+    else:
+        response.headers["Cache-Control"] = "no-store"
     return response
 
 

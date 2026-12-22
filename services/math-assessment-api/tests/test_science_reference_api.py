@@ -6,6 +6,7 @@ Run pytest services/math-assessment-api/tests/test_science_reference_api.py.
 import hashlib
 import json
 import sqlite3
+import zlib
 from contextlib import closing
 
 import pytest
@@ -296,3 +297,52 @@ def test_search_checker_rejects_case_level_join_mutation(science_demo, tmp_path,
     report = json.loads(output.read_text(encoding="utf-8"))
     assert report["combinations_checked"] == 723
     assert report["cross_item_matches"] >= 1
+
+
+def test_lists_and_detail_agree_on_the_rubric(science_demo):
+    client = science_demo["client"]
+    rows = (
+        "<p>| 평가 요소 | 채점기준 | 배점 |</p>"
+        "<p>| 설계 | 변인을 바르게 통제함. | 10 |</p><p>| 일부만 통제함. | 6 |</p>"
+    )
+    with closing(sqlite3.connect(science_demo["database"])) as connection:
+        item_id, case_id = connection.execute(
+            "SELECT item_id, case_id FROM assessment_items ORDER BY item_id LIMIT 1"
+        ).fetchone()
+        connection.execute(
+            "UPDATE assessment_items SET source_html_zlib=?, source_html_char_count=? "
+            "WHERE item_id=?",
+            (zlib.compress(rows.encode()), len(rows), item_id),
+        )
+        connection.commit()
+
+    cards = {card["item_id"]: card["has_rubric"] for card in references(science_demo)["items"]}
+    section = client.get(f"/api/v1/cases/{case_id}/detail").json()["items"]
+    detail = client.get(f"/api/v1/assessment-items/{item_id}").json()
+
+    assert detail["rubric_html"] == rows
+    assert detail["has_rubric"] is cards[item_id] is True
+    assert {item["item_id"]: item["has_rubric"] for item in section}[item_id] is True
+    for other in set(cards) - {item_id}:
+        shown = client.get(f"/api/v1/assessment-items/{other}").json()["has_rubric"]
+        assert cards[other] is shown
+
+
+def test_pages_share_counts_and_follow_a_changed_database(science_demo):
+    everything = references(science_demo)
+    pages = [references(science_demo, limit=1, offset=offset) for offset in range(4)]
+    assert [page["items"][0]["item_id"] for page in pages] == [
+        card["item_id"] for card in everything["items"]
+    ]
+    for page in pages:
+        assert page["total"] == 4
+        assert page["axes"] == everything["axes"]
+        assert page["facets"] == everything["facets"]
+
+    with closing(sqlite3.connect(science_demo["database"])) as connection:
+        connection.execute(
+            "UPDATE assessment_items SET extraction_status='review' WHERE item_id=?",
+            (everything["items"][0]["item_id"],),
+        )
+        connection.commit()
+    assert references(science_demo)["total"] == 3
