@@ -1,11 +1,12 @@
 // Verify shared identity in metadata and policy routes. Run with npm run test:web.
-import { describe, expect, it } from "vitest";
-import { metadata } from "../app/layout";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import RootLayout, { metadata } from "../app/layout";
 import { GET as llms } from "../app/llms.txt/route";
 import { GET as tdm } from "../app/.well-known/tdmrep.json/route";
 import robots from "../app/robots";
 import sitemap from "../app/sitemap";
-import { CONTACT_URL, OPERATOR_NAME, ORIGINAL_WORK_NOTICE, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SITEMAP_PATHS, pageMetadata, resolveSiteUrl } from "../app/lib/site";
+import { CONTACT_URL, DATA_UPDATED_LABEL, DATA_UPDATED_ON, OPERATOR_NAME, ORIGINAL_WORK_NOTICE, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SITEMAP_PATHS, pageMetadata, resolveSiteUrl } from "../app/lib/site";
 import { metadata as casesMetadata } from "../app/cases/page";
 import { generateMetadata as caseDetailMetadata } from "../app/cases/[caseId]/page";
 import { metadata as compareMetadata } from "../app/compare/page";
@@ -21,7 +22,7 @@ describe("과학판 공통 사이트 정보", () => {
   it("메타데이터와 sitemap 주소에 공통 상수를 사용한다", () => {
     expect(metadata.title).toEqual({ default: SITE_NAME, template: `%s | ${SITE_NAME}` });
     expect(metadata.description).toBe(SITE_DESCRIPTION);
-    expect(metadata.metadataBase?.href).toBe(new URL(SITE_URL).href);
+    expect(String(metadata.metadataBase)).toBe(new URL(SITE_URL).href);
     expect(robots().sitemap).toBe(new URL("/sitemap.xml", SITE_URL).href);
   });
 
@@ -33,6 +34,24 @@ describe("과학판 공통 사이트 정보", () => {
     expect(policy).toContain(CONTACT_URL);
     expect(policy).toContain(ORIGINAL_WORK_NOTICE);
     expect(await tdm().json()).toMatchObject({ owner: OPERATOR_NAME, contact: CONTACT_URL, site: SITE_URL });
+  });
+});
+
+describe("자료 기준일과 문의 주소", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("머리글 날짜는 접속한 날이 아니라 공개 자료를 바꾼 날이다", () => {
+    expect(DATA_UPDATED_ON).toMatch(/^20\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/);
+    for (const today of ["2027-03-02T00:00:00Z", "2028-01-01T00:00:00Z"]) {
+      vi.useFakeTimers({ now: new Date(today) });
+      const page = renderToStaticMarkup(<RootLayout><main /></RootLayout>);
+      expect(page).toContain(`자료 기준 ${DATA_UPDATED_LABEL}`);
+      vi.useRealTimers();
+    }
+  });
+
+  it("정정·삭제 요청은 지금 저장소의 이슈로 간다", () => {
+    expect(CONTACT_URL).toBe("https://github.com/raphysicst-create/science-assessment-teacher-kit/issues");
   });
 });
 
