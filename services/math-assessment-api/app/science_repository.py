@@ -346,11 +346,18 @@ def filter_summary(path: Path, stamp: tuple[int, int], policy: str, applied: tup
             f"SELECT COUNT(*), COUNT(DISTINCT item.case_id) {ITEM_JOINS} WHERE {where}",
             parameters,
         ).fetchone()
+        activity_total = items
+        if filters["activity"]:
+            where, parameters = item_predicates(filters, FACET_EXCLUSIONS["activities"])
+            activity_total = connection.execute(
+                f"SELECT COUNT(*) {ITEM_JOINS} WHERE {where}", parameters
+            ).fetchone()[0]
         topics, common_items = topic_facet(connection, filters)
         return {
             "total": items,
             "total_items": items,
             "total_cases": cases,
+            "activity_total": activity_total,
             "common_items": common_items,
             "axes": {**axis_facets(connection, filters), "topics": topics},
             "facets": location_facets(connection, filters),

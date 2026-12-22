@@ -11,6 +11,7 @@ import {
   type CaseDetailResponse,
   type CaseItem,
   fetchCatalog,
+  withUnit,
 } from "../../lib/catalog-api";
 import {
   loadCompareItems,
@@ -172,8 +173,8 @@ function SourceFacts({ item, detectedTitles }: { item: AssessmentItemSummary; de
     ["평가 개요", item.overview],
     ["평가 방법", item.method],
     ["시기", item.timing],
-    ["만점", item.score],
-    ["반영·배점", item.weight],
+    ["만점", withUnit(item.score, "점")],
+    ["반영비율", withUnit(item.weight, "%")],
     ["성취기준", item.standards.join(", ")],
     ["채점 기준", item.has_rubric ? "원문 표 있음" : "별도 표 미탐지"],
   ].filter(([, value]) => value);

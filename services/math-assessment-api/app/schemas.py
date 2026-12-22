@@ -250,6 +250,7 @@ class CuratedCaseListResponse(StrictModel):
     total: int
     total_items: int
     total_cases: int
+    activity_total: int
     common_items: int
     limit: int
     offset: int

@@ -13,14 +13,11 @@ import {
   type CaseItem,
   type CaseListResponse,
   type FacetResponse,
+  withUnit,
 } from "../lib/catalog-api";
 import { loadReviewState, queueCase, saveReviewState } from "../review/review-store";
 
 const PAGE_SIZE = 20;
-
-function safeCurriculum(value: string | null) {
-  return value === "2015" || value === "2022" ? value : "";
-}
 
 function safeOffset(value: string | null) {
   const page = Number.parseInt(value || "1", 10);
@@ -30,10 +27,8 @@ function safeOffset(value: string | null) {
 export default function CasesExplorer() {
   const searchParameters = useSearchParams();
   const router = useRouter();
-  const initialCurriculum = safeCurriculum(searchParameters.get("curriculum"));
   const initialGrade = searchParameters.get("grade");
   const initialQuery = searchParameters.get("q") || "";
-  const [curriculum, setCurriculum] = useState(initialCurriculum);
   const [grade, setGrade] = useState(initialGrade === "1" || initialGrade === "2" ? initialGrade : "");
   const [region, setRegion] = useState(searchParameters.get("region") || "");
   const [district, setDistrict] = useState(searchParameters.get("district") || "");
@@ -51,7 +46,7 @@ export default function CasesExplorer() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const parameters = apiParameters({ curriculum, grade, region });
+    const parameters = apiParameters({ grade, region });
     fetchCatalog<FacetResponse>(`facets?${parameters}`, controller.signal)
       .then((payload) => {
         setFacets(payload);
@@ -63,12 +58,11 @@ export default function CasesExplorer() {
         }
       });
     return () => controller.abort();
-  }, [curriculum, grade, region]);
+  }, [grade, region]);
 
   useEffect(() => {
     const controller = new AbortController();
     const parameters = apiParameters({
-      curriculum,
       grade,
       region,
       district,
@@ -87,32 +81,23 @@ export default function CasesExplorer() {
       .catch((reason: Error) => { if (!controller.signal.aborted) setError(reason.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [curriculum, grade, region, district, tag, query, offset]);
+  }, [grade, region, district, tag, query, offset]);
 
   useEffect(() => {
     const parameters = apiParameters({
-      curriculum, grade, region, district, tag, q: query,
+      grade, region, district, tag, q: query,
       page: offset ? Math.floor(offset / PAGE_SIZE) + 1 : undefined,
     });
     router.replace(parameters ? `/cases?${parameters}` : "/cases", { scroll: false });
-  }, [curriculum, grade, region, district, tag, query, offset, router]);
+  }, [grade, region, district, tag, query, offset, router]);
 
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const activeFilterCount = [curriculum, grade, region, district, tag, query].filter(Boolean).length;
+  const activeFilterCount = [grade, region, district, tag, query].filter(Boolean).length;
 
   function beginReload() {
     setLoading(true);
     setError("");
-  }
-
-  function changeCurriculum(value: string) {
-    beginReload();
-    setCurriculum(value);
-    setRegion("");
-    setDistrict("");
-    setTag("");
-    setOffset(0);
   }
 
   function changeGrade(value: string) {
@@ -126,7 +111,6 @@ export default function CasesExplorer() {
 
   function clearFilters() {
     beginReload();
-    setCurriculum("");
     setGrade("");
     setRegion("");
     setDistrict("");
@@ -161,7 +145,6 @@ export default function CasesExplorer() {
       <section className="caseFilterPanel" aria-labelledby="case-filter-title">
         <div className="caseFilterTopline"><div><span className="stepPill">필터</span><h2 id="case-filter-title">전체 라이브러리 찾기</h2></div><button type="button" onClick={clearFilters}>전체로 초기화{activeFilterCount ? ` (${activeFilterCount})` : ""}</button></div>
         <div className="filterControls caseCourseControls">
-          <label><span>교육과정</span><select value={curriculum} onChange={(event) => changeCurriculum(event.target.value)}><option value="">전체 교육과정</option><option value="2015">2015 개정</option><option value="2022">2022 개정</option></select></label>
           <label className="wideControl"><span>학년</span><select value={grade} onChange={(event) => changeGrade(event.target.value)}><option value="">전체</option><option value="1">1학년</option><option value="2">2학년</option></select></label>
           <label><span>시·도</span><select value={region} onChange={(event) => { beginReload(); setRegion(event.target.value); setDistrict(""); setOffset(0); }}><option value="">전국</option>{facets.regions.map((item) => <option key={item.value} value={item.value}>{item.value} · {item.count}</option>)}</select></label>
           <label><span>시·군·구</span><select value={district} onChange={(event) => { beginReload(); setDistrict(event.target.value); setOffset(0); }} disabled={!region}><option value="">{region ? "전체 시·군·구" : "시·도를 먼저 선택"}</option>{region ? facets.districts.map((item) => <option key={item.value} value={item.value}>{item.value} · {item.count}</option>) : null}</select></label>
@@ -175,12 +158,12 @@ export default function CasesExplorer() {
           <button type="button" className={!tag ? "selected" : ""} onClick={() => { beginReload(); setTag(""); setOffset(0); }}>전체</button>
           {facets.action_tags.slice(0, 9).map((item) => <button type="button" className={tag === item.value ? "selected" : ""} aria-pressed={tag === item.value} key={item.value} onClick={() => { beginReload(); setTag(item.value === tag ? "" : item.value); setOffset(0); }}>{item.value}<span>{item.count}</span></button>)}
         </fieldset>
-        <div className="activeFilters caseActiveFilters" aria-label="적용된 필터"><span>적용</span><strong>{curriculum ? `${curriculum} 개정` : "전체 교육과정"}</strong><strong>{grade ? `${grade}학년` : "전체 학년"}</strong><strong>원문 경계 확인 자료만</strong>{region ? <button type="button" onClick={() => { beginReload(); setRegion(""); setDistrict(""); setOffset(0); }}>{region} ×</button> : null}{district ? <button type="button" onClick={() => { beginReload(); setDistrict(""); setOffset(0); }}>{district} ×</button> : null}{tag ? <button type="button" onClick={() => { beginReload(); setTag(""); setOffset(0); }}>{tag} ×</button> : null}{query ? <button type="button" onClick={() => { beginReload(); setQuery(""); setQueryInput(""); setOffset(0); }}>{query} ×</button> : null}</div>
+        <div className="activeFilters caseActiveFilters" aria-label="적용된 필터"><span>적용</span><strong>{grade ? `${grade}학년` : "전체 학년"}</strong><strong>원문 경계 확인 자료만</strong>{region ? <button type="button" onClick={() => { beginReload(); setRegion(""); setDistrict(""); setOffset(0); }}>{region} ×</button> : null}{district ? <button type="button" onClick={() => { beginReload(); setDistrict(""); setOffset(0); }}>{district} ×</button> : null}{tag ? <button type="button" onClick={() => { beginReload(); setTag(""); setOffset(0); }}>{tag} ×</button> : null}{query ? <button type="button" onClick={() => { beginReload(); setQuery(""); setQueryInput(""); setOffset(0); }}>{query} ×</button> : null}</div>
         {facetNotice ? <p className="filterNotice" role="status">{facetNotice}</p> : null}
       </section>
 
       <section className="caseResults" aria-labelledby="case-results-title" aria-busy={loading}>
-        <div className="resultHeading"><div><span className="stepPill">결과</span><div><h2 id="case-results-title">평가 구조 표</h2><p>{total.toLocaleString()}건 중 {total ? offset + 1 : 0}–{Math.min(offset + PAGE_SIZE, total)}건</p></div></div><Link href={`/trends?${apiParameters({ curriculum })}`}>과목별 경향 보기</Link></div>
+        <div className="resultHeading"><div><span className="stepPill">결과</span><div><h2 id="case-results-title">평가 구조 표</h2><p>{total.toLocaleString()}건 중 {total ? offset + 1 : 0}–{Math.min(offset + PAGE_SIZE, total)}건</p></div></div><Link href="/trends">과목별 경향 보기</Link></div>
         {loading ? <CaseSkeletons /> : null}
         {error ? <div className="errorPanel" role="alert"><strong>자료를 불러오지 못했습니다.</strong><p>{error}</p></div> : null}
         {!loading && !error && cases.length === 0 ? <div className="emptyPanel"><strong>조건에 맞는 사례가 없습니다.</strong><p>검색어 또는 필터를 조정해 보세요.</p></div> : null}
@@ -197,7 +180,7 @@ function structureRows(item: CaseItem) {
   return [
     ["평가 개요", structure.overview],
     ["평가 방법", structure.methods.join(" · ")],
-    ["배점·반영", structure.weight],
+    ["반영비율", withUnit(structure.weight, "%")],
     ["성취기준", structure.standards.join(", ")],
     ["평가 요소", structure.criteria.join(" · ")],
   ].filter((row) => row[1]);

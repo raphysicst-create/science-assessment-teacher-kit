@@ -9,6 +9,7 @@ import {
   type AssessmentItemDetail,
   CatalogError,
   fetchCatalog,
+  withUnit,
 } from "../lib/catalog-api";
 import {
   loadCompareItems,
@@ -22,8 +23,8 @@ const COMPARISON_ROWS: Array<[string, (item: AssessmentItemDetail) => string]> =
   ["평가 개요", (item) => item.overview],
   ["평가 방법", (item) => item.method],
   ["시기", (item) => item.timing],
-  ["만점", (item) => item.score],
-  ["반영·배점", (item) => item.weight],
+  ["만점", (item) => withUnit(item.score, "점")],
+  ["반영비율", (item) => withUnit(item.weight, "%")],
   ["성취기준", (item) => item.standards.join(", ")],
   ["채점 기준", (item) => item.has_rubric ? "원문 채점표 있음" : "별도 채점표 미탐지"],
 ];

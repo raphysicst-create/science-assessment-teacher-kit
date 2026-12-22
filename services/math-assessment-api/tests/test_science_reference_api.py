@@ -58,6 +58,16 @@ def test_item_and_case_counts_and_grade_filters(science_demo):
     assert science_demo["client"].get("/api/v1/cases", params={"grade": 3}).status_code == 422
 
 
+def test_activity_total_ignores_only_the_chosen_activity(science_demo):
+    everything = references(science_demo)
+    assert everything["activity_total"] == everything["total_items"] == 4
+    chosen = references(science_demo, activity="experiment")
+    assert chosen["total_items"] == 1
+    assert chosen["activity_total"] == 4
+    chosen = references(science_demo, activity="experiment", grade=1)
+    assert chosen["activity_total"] == references(science_demo, grade=1)["total_items"] == 2
+
+
 def test_facets_include_zero_and_exclude_their_own_filter(science_demo):
     payload = references(science_demo, unit="03", activity="presentation")
     axes = payload["axes"]

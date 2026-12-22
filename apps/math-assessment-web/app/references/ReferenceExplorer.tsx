@@ -5,6 +5,7 @@ import Link from "../SiteLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiParameters, fetchCatalog, type ScienceReferenceResponse } from "../lib/catalog-api";
+import { loadCompareItems, MAX_COMPARE_ITEMS, toggleCompareItem } from "../lib/compare-store";
 import ReferenceCard from "./ReferenceCard";
 import { canFoldCommon, QUERY_MAX_LENGTH, readReferenceFilters, type ReferenceFilters } from "./reference-filters";
 import { SCIENCE_STANDARD_TEXT, UNIT_GRADE_GROUPS, unitGrade } from "../lib/science-standards";
@@ -22,6 +23,9 @@ export default function ReferenceExplorer() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  // The basket only shows after the first response, so stored items never meet server HTML.
+  const [compareItems, setCompareItems] = useState(() => typeof window === "undefined" ? [] : loadCompareItems(window.localStorage));
+  const [startedWithRegion] = useState(Boolean(filters.region));
   const results = useRef<HTMLDivElement>(null);
   const showResults = useRef(false);
   const foldCommon = canFoldCommon(filters);
@@ -82,7 +86,7 @@ export default function ReferenceExplorer() {
   return <main id="main-content" className="catalogPage referencePage scienceReferences">
     <header className="pageHeaderCompact">
       <div><p className="breadcrumb"><Link href="/">홈</Link><span>/</span>단원·활동별 사례</p><h1>단원·활동으로 찾는 과학 수행평가</h1>
-        <p>단원을 고르고 활동을 고르면, 그 조합의 실제 사례가 나옵니다.</p>
+        <p>단원과 활동을 고르거나 낱말로 검색하세요.</p>
       </div>
       <p aria-label="검색 결과 수">항목 {(data?.total_items ?? 0).toLocaleString()} · 사례 {(data?.total_cases ?? 0).toLocaleString()}</p>
     </header>
@@ -93,11 +97,14 @@ export default function ReferenceExplorer() {
     </form>
 
     <section className="caseFilterPanel referenceFilterPanel" aria-label="과학 수행평가 필터">
-      <div className="caseFilterTopline"><div><span className="stepPill">필터</span><h2>지역 좁히기</h2></div><button type="button" onClick={clearFilters}>조건 해제</button></div>
-      <div className="filterControls">
-        <label><span>시·도</span><select value={filters.region} onChange={(event) => changeFilters({ region: event.target.value, district: "" })}><option value="">전국</option>{data?.facets.regions.map((item) => <option key={item.value} value={item.value}>{item.value} · {item.count}</option>)}</select></label>
-        <label><span>시·군·구</span><select value={filters.district} disabled={!filters.region} onChange={(event) => changeFilters({ district: event.target.value })}><option value="">{filters.region ? "전체 시·군·구" : "시·도를 먼저 선택"}</option>{filters.region ? data?.facets.districts.map((item) => <option key={item.value} value={item.value}>{item.value} · {item.count}</option>) : null}</select></label>
-      </div>
+      <details open={startedWithRegion}>
+        <summary><h2>지역 좁히기</h2><span>{[filters.region, filters.district].filter(Boolean).join(" ") || "전국"}</span></summary>
+        <div className="filterControls">
+          <label><span>시·도</span><select value={filters.region} onChange={(event) => changeFilters({ region: event.target.value, district: "" })}><option value="">전국</option>{data?.facets.regions.map((item) => <option key={item.value} value={item.value}>{item.value} · {item.count}</option>)}</select></label>
+          <label><span>시·군·구</span><select value={filters.district} disabled={!filters.region} onChange={(event) => changeFilters({ district: event.target.value })}><option value="">{filters.region ? "전체 시·군·구" : "시·도를 먼저 선택"}</option>{filters.region ? data?.facets.districts.map((item) => <option key={item.value} value={item.value}>{item.value} · {item.count}</option>) : null}</select></label>
+        </div>
+      </details>
+      <button type="button" onClick={clearFilters}>조건 해제</button>
     </section>
 
     <section className="curatedSection" aria-labelledby="reference-units">
@@ -122,7 +129,7 @@ export default function ReferenceExplorer() {
       <h2 id="reference-activities">활동 선택</h2>
       <p className="referenceClassification"><span className="basisLabel">자동 분류(참고)</span> {data?.classification_notice}</p>
       <div className="categoryTabs" role="tablist" aria-label="과학 활동">
-        <button type="button" role="tab" aria-selected={!filters.activity} className={!filters.activity ? "selected" : ""} onClick={() => changeFilters({ activity: "" })}>전체 · {(data?.total_items ?? 0).toLocaleString()}</button>
+        <button type="button" role="tab" aria-selected={!filters.activity} className={!filters.activity ? "selected" : ""} onClick={() => changeFilters({ activity: "" })}>전체 · {(data?.activity_total ?? 0).toLocaleString()}</button>
         {data?.axes.activities.filter((item) => item.tab).map((item) => <button type="button" role="tab" aria-selected={filters.activity === item.value} className={filters.activity === item.value ? "selected" : ""} key={item.value} onClick={() => changeFilters({ activity: item.value })}>{item.label} · {item.item_count.toLocaleString()}</button>)}
       </div>
       {topics.length ? <div className="referenceTopics">
@@ -140,9 +147,10 @@ export default function ReferenceExplorer() {
         </button> : null}
         {loading ? <div className="compactLoading" role="status">사례를 불러오고 있습니다.</div> : null}
         {error ? <div className="errorPanel" role="alert"><strong>자료를 불러오지 못했습니다.</strong><p>{error}</p><button type="button" onClick={() => { setLoading(true); setError(""); setRetry((value) => value + 1); }}>다시 시도</button></div> : null}
-        {data && (!loading || offset > 0) && (!error || offset > 0) ? <div className="scienceReferenceCards">{data.items.map((item) => <ReferenceCard key={item.item_id} item={item} />)}</div> : null}
+        {data && (!loading || offset > 0) && (!error || offset > 0) ? <div className="scienceReferenceCards">{data.items.map((item) => <ReferenceCard key={item.item_id} item={item} compared={compareItems.includes(item.item_id)} compareFull={compareItems.length >= MAX_COMPARE_ITEMS} onToggleCompare={(itemId) => setCompareItems(toggleCompareItem(window.localStorage, itemId))} />)}</div> : null}
         {!loading && !error && data?.total_items === 0 ? <div className="compactEmpty"><p>이 조합의 사례는 0건입니다.</p><button type="button" onClick={clearFilters}>조건 해제</button></div> : null}
         {!error && data && data.total_items > data.items.length ? <div className="pagination"><button type="button" disabled={loading} onClick={loadMore}>더 보기</button></div> : null}
+        {data && compareItems.length ? <p className="referenceBasket" role="status"><span>비교함 <strong>{compareItems.length}</strong> / {MAX_COMPARE_ITEMS}{compareItems.length >= MAX_COMPARE_ITEMS ? " · 가득 찼습니다" : ""}</span><Link href="/compare">비교하기 →</Link></p> : null}
       </div>
       {data?.interpretation ? <p className="rankingBoundary">{data.interpretation}</p> : null}
     </section>

@@ -698,7 +698,7 @@ a { color: inherit; }
 .signalChips span { padding: 0.25rem 0.4rem; border: 1px solid #c6d5cc; border-radius: 999px; color: var(--forest); background: #f5faf7; font-size: 0.62rem; font-weight: 800; }
 .rankingBoundary { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.68rem; }
 .compactLoading, .compactEmpty { margin: 1rem 0 0; padding: 1rem; border: 1px dashed #b8c5be; color: var(--muted); background: white; font-size: 0.75rem; text-align: center; }
-.caseCourseControls { grid-template-columns: 0.7fr 1.35fr 0.95fr 0.95fr; }
+.caseCourseControls { grid-template-columns: 0.7fr 1fr 1fr; }
 .librarySplitNotice, .referenceBoundary { margin: 0 0 1rem; padding: 0.9rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; border: 1px solid #cad8cf; border-radius: 0.55rem; background: #f4f8f5; }
 .librarySplitNotice > div, .referenceBoundary > div { display: grid; gap: 0.2rem; }
 .librarySplitNotice strong, .referenceBoundary strong { color: var(--forest); font-size: 0.8rem; }
@@ -1909,11 +1909,21 @@ a { color: inherit; }
 .scienceReferences .pageHeaderCompact > div { min-width: 0; }
 .scienceReferences .pageHeaderCompact > p { flex-shrink: 0; white-space: nowrap; }
 .referenceSource, .referenceClassification, .referenceEvidence { color: var(--muted); font-size: 0.8rem; }
+.referenceClassification .basisLabel, .referenceEvidence .basisLabel { display: inline; margin: 0; font-size: inherit; }
+.referenceFilterPanel { margin-top: 1rem; padding: 0.4rem 1.2rem; }
+.referenceFilterPanel summary { min-height: 44px; padding-right: 5.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; cursor: pointer; list-style: none; }
+.referenceFilterPanel summary::-webkit-details-marker { display: none; }
+.referenceFilterPanel summary::before { content: "▸"; color: var(--color-primary); }
+.referenceFilterPanel details[open] > summary::before { content: "▾"; }
+.referenceFilterPanel summary h2 { margin: 0; font-size: 1.05rem; }
+.referenceFilterPanel summary span { color: var(--muted); font-size: 0.85rem; }
+.referenceFilterPanel .filterControls { margin: 0.4rem 0 0.8rem; }
+.referenceFilterPanel > button { position: absolute; top: 0.4rem; right: 1.2rem; min-height: 44px; padding: 0 0.2rem; border: 0; color: var(--color-primary); background: none; font: inherit; font-size: 0.85rem; text-decoration: underline; cursor: pointer; }
 .referenceUnitSelects { grid-template-columns: minmax(7rem, 0.6fr) minmax(12rem, 1.2fr) minmax(14rem, 2fr); }
 .referenceUnitSelects select { text-overflow: ellipsis; }
 .referenceStandardText { margin: 0.8rem 0 0; padding: 0.7rem 0.9rem; border-left: 3px solid var(--color-primary); background: var(--surface); line-height: 1.6; }
 .referenceStandardText strong { margin-right: 0.35rem; }
-@media (max-width: 900px) { .referenceUnitSelects { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .referenceUnitSelects { grid-template-columns: minmax(6.5rem, 0.6fr) minmax(0, 1fr); } .referenceUnitSelects label:last-child { grid-column: 1 / -1; } }
 .referenceUnitChips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
 .referenceUnitChips button { min-height: 44px; max-width: 100%; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 0.3rem; color: var(--ink); background: var(--surface); text-align: left; overflow-wrap: anywhere; font: inherit; font-size: 0.85rem; cursor: pointer; }
 .referenceUnitChips button.selected { border-color: var(--color-primary); color: #fff; background: var(--color-primary); }
@@ -1938,9 +1948,31 @@ a { color: inherit; }
 .scienceReferences .categoryTabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--line); }
 .scienceReferences .categoryTabs button { min-width: 0; min-height: 44px; border: 0; overflow-wrap: anywhere; }
 .scienceReferences .categoryTabs button:first-child { grid-column: 1 / -1; }
-@media (max-width: 600px) { .scienceReferences .categoryTabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .scienceReferences .categoryTabs { margin-top: 0.7rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .scienceReferences .categoryTabs button { padding: 0.4rem 0.2rem; }
+  .scienceReferences .categoryTabs button:first-child { grid-column: auto; }
+  .scienceReferences .categoryTabs button:last-child { grid-column: span 2; }
+  .scienceReferences .curatedSection h2 { margin: 0.2rem 0 0.7rem; font-size: 1.15rem; }
+  .scienceReferences .referenceClassification { margin: 0.5rem 0; }
+}
 .scienceReferenceCards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
 .scienceReferenceCard { min-width: 0; overflow-wrap: anywhere; }
 .scienceReferenceCard h3 { margin: 0 0 0.5rem; }
-.scienceReferenceCard > a { display: inline-flex; align-items: center; min-height: 44px; }
+.referenceFacts { margin: 0 0 0.8rem; display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; }
+.referenceFacts div { display: flex; gap: 0.35rem; min-width: 0; }
+.referenceFacts dt { flex-shrink: 0; color: var(--muted); }
+.referenceFacts dd { margin: 0; min-width: 0; font-weight: 700; }
+.referenceCardLabels { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; }
+.referenceCardLabels p { margin: 0; }
+.referenceEvidence summary { min-height: 44px; display: flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+.referenceEvidence summary::before { content: "▸"; }
+.referenceEvidence[open] summary::before { content: "▾"; }
+.referenceEvidence p { margin: 0 0 0.6rem; }
+.referenceCardActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.referenceCardActions a, .referenceBasket a { display: inline-flex; align-items: center; min-height: 44px; }
+.referenceCardActions button { min-height: 44px; padding: 0.4rem 0.8rem; border: 1px solid var(--line); border-radius: 0.3rem; color: var(--color-primary); background: var(--surface); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.referenceCardActions button[aria-pressed="true"] { border-color: var(--color-primary); color: #fff; background: var(--color-primary); }
+.referenceCardActions button:disabled { opacity: 0.5; cursor: not-allowed; }
+.referenceBasket { position: sticky; bottom: 0.5rem; z-index: 1; margin: 1rem 0 0; padding: 0.2rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; border: 1px solid var(--color-primary); border-radius: 0.5rem; background: #fff; }
 @media (max-width: 700px) { .scienceReferenceCards { grid-template-columns: minmax(0, 1fr); } }

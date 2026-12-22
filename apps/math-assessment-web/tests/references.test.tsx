@@ -40,7 +40,7 @@ function response(overrides: Partial<ScienceReferenceResponse> = {}): ScienceRef
   return {
     profile: "science", activity_policy: "all_reference", classification_notice: "자동 분류 결과는 원문과 함께 확인하세요.",
     filters: { unit: null, standard: null, activity: null, grade: null, region: null, district: null, q: null, topic: null, common: null },
-    total: 7, total_items: 7, total_cases: 3, common_items: 0, limit: 30, offset: 0, category: "",
+    total: 7, total_items: 7, total_cases: 3, common_items: 0, activity_total: 7, limit: 30, offset: 0, category: "",
     items: [referenceItem()],
     axes: {
       units: Array.from({ length: 23 }, (_, index) => ({ value: String(index + 1).padStart(2, "0"), label: index === 2 ? "열" : `단원 ${index + 1}`, item_count: index === 0 ? 0 : 2, case_count: 1 })),
@@ -59,6 +59,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   payload = response();
   navigation.query = "";
+  window.localStorage.clear();
   navigation.replace.mockClear();
   fetchMock = vi.fn(async () => ({ ok: true, json: async () => payload }));
   vi.stubGlobal("fetch", fetchMock);
@@ -104,7 +105,7 @@ describe("과학 수행평가 참고", () => {
     item.activity.abstain_reason = "insufficient_evidence";
     item.units = [axis("03", "열", "area_name", "가".repeat(90))];
     item.units[0].locator = { fallback: "item" };
-    render(<ReferenceCard item={item} />);
+    render(<ReferenceCard item={item} compared={false} compareFull={false} onToggleCompare={() => {}} />);
     expect(screen.getByText(/활동 미분류\(근거 부족\)/)).toBeInTheDocument();
     expect(screen.getByText(/평가영역 칸:/)).toHaveTextContent(`평가영역 칸: ${"가".repeat(80)}… · 항목 범위`);
     expect(screen.queryByText(/가{81}/)).not.toBeInTheDocument();
@@ -277,6 +278,59 @@ describe("과학 수행평가 참고", () => {
     expect(read(`q=${"가".repeat(120)}`).q).toHaveLength(100);
   });
 
+  it("활동을 골라도 전체 탭은 활동을 고르기 전의 수를 보여 준다", async () => {
+    navigation.query = "activity=experiment";
+    payload = response({ total: 2, total_items: 2, activity_total: 7 });
+    render(<ReferenceExplorer />);
+    await screen.findByRole("article");
+    expect(screen.getByRole("tab", { name: "전체 · 7" })).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByLabelText("검색 결과 수")).toHaveTextContent("항목 2");
+  });
+
+  it("카드에 반영비율·만점·시기·방법·채점표를 단위와 함께 보이고 빈 값은 뺀다", async () => {
+    payload.items = [{ ...referenceItem(), weight: "20.0", score: "100.0", timing: "4월 1주", method: "서술·논술" }];
+    const { container } = render(<ReferenceExplorer />);
+    await screen.findByRole("article");
+    const facts = () => Array.from(container.querySelectorAll(".referenceFacts > div")).map((row) => row.textContent);
+    expect(facts()).toEqual(["반영비율20%", "만점100점", "시기4월 1주", "방법서술·논술", "채점표있음"]);
+    cleanup();
+    payload.items = [{ ...referenceItem(), has_rubric: false, weight: "미산출" }];
+    const next = render(<ReferenceExplorer />);
+    await screen.findByRole("article");
+    expect(Array.from(next.container.querySelectorAll(".referenceFacts > div")).map((row) => row.textContent)).toEqual(["반영비율미산출"]);
+  });
+
+  it("목록에서 비교함에 담고 빼며, 네 개가 차면 더 담지 못하게 한다", async () => {
+    const ids = ["a", "b", "c", "d", "e"].map((letter) => letter.repeat(28));
+    window.localStorage.setItem("math-assessment-compare-v1", JSON.stringify(ids.slice(0, 3)));
+    payload.items = ids.map((id) => referenceItem(id));
+    render(<ReferenceExplorer />);
+    const cards = await screen.findAllByRole("article");
+    const button = (index: number) => within(cards[index]).getByRole("button");
+    expect(button(0)).toHaveTextContent("비교함에서 빼기");
+    fireEvent.click(button(3));
+    expect(JSON.parse(window.localStorage.getItem("math-assessment-compare-v1")!)).toEqual(ids.slice(0, 4));
+    expect(screen.getByText(/가득 찼습니다/)).toHaveTextContent("비교함 4 / 4");
+    expect(button(4)).toBeDisabled();
+    fireEvent.click(button(0));
+    expect(button(4)).toBeEnabled();
+    expect(screen.getByRole("link", { name: "비교하기 →" })).toHaveAttribute("href", "/compare");
+  });
+
+  it("지역 칸은 접어 두고, 지역이 정해진 주소로 들어오면 펼친다", async () => {
+    const { container } = render(<ReferenceExplorer />);
+    await screen.findByRole("article");
+    const panel = () => container.querySelector(".referenceFilterPanel details")!;
+    expect(panel()).not.toHaveAttribute("open");
+    expect(panel().querySelector("summary")).toHaveTextContent("지역 좁히기전국");
+    cleanup();
+    navigation.query = "region=서울&district=강남구";
+    const next = render(<ReferenceExplorer />);
+    await screen.findByRole("article");
+    expect(next.container.querySelector(".referenceFilterPanel details")).toHaveAttribute("open");
+    expect(next.container.querySelector(".referenceFilterPanel summary")).toHaveTextContent("서울 강남구");
+  });
+
   it("더 보기 오류 후 재시도에서도 중복 없이 이어 붙인다", async () => {
     payload.total_items = 2;
     render(<ReferenceExplorer />);
@@ -291,12 +345,14 @@ describe("과학 수행평가 참고", () => {
   });
 });
 
-it("전체 라이브러리에서 과목 대신 학년을 cases API와 URL로 보낸다", async () => {
-  navigation.query = "grade=1";
+it("전체 라이브러리에서 과목 대신 학년을 cases API와 URL로 보내고 교육과정 필터는 두지 않는다", async () => {
+  navigation.query = "grade=1&curriculum=2015";
   fetchMock.mockImplementation(async (url: string) => ({ ok: true, json: async () => url.includes("facets?") ? payload.facets : { items: [], total: 0, limit: 20, offset: 0, caution: "" } }));
   render(<CasesExplorer />);
   await screen.findByText("조건에 맞는 사례가 없습니다.");
   expect(screen.queryByRole("combobox", { name: "과학 과목" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("combobox", { name: "교육과정" })).not.toBeInTheDocument();
+  expect(fetchMock.mock.calls.some(([url]) => url.includes("curriculum="))).toBe(false);
   fireEvent.change(screen.getByRole("combobox", { name: "학년" }), { target: { value: "2" } });
   await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.startsWith("/api/v1/cases?") && url.includes("grade=2"))).toBe(true));
   expect(navigation.replace.mock.lastCall![0]).toContain("grade=2");

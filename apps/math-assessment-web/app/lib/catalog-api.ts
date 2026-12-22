@@ -161,7 +161,9 @@ export type ScienceReferenceResponse = {
     grade: number | null; region: string | null; district: string | null;
     q: string | null; topic: string | null; common: "exclude" | "only" | null;
   };
-  total: number; total_items: number; total_cases: number; common_items: number; limit: number; offset: number; category: string;
+  total: number; total_items: number; total_cases: number; common_items: number;
+  /** Items under the same filters with every activity: the number on the "전체" tab. */
+  activity_total: number; limit: number; offset: number; category: string;
   items: ScienceReferenceItem[];
   axes: {
     units: AxisFacet[]; activities: ActivityFacet[];
@@ -252,6 +254,11 @@ export function apiParameters(values: Record<string, string | number | boolean |
     if (value !== undefined && value !== "") parameters.set(key, String(value));
   }
   return parameters.toString();
+}
+
+/** The catalogue stores 반영비율 as bare percent and 만점 as bare points ("20.0"); other text stays as it is. */
+export function withUnit(value: string, unit: "%" | "점") {
+  return value.split(/(\s[/·]\s)/).map((part) => /^\d+(\.\d+)?$/.test(part) ? `${Number(part)}${unit}` : part).join("");
 }
 
 /** Keeps the HTTP status, so a missing record can be told from a failed request. */

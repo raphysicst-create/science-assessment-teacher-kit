@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { apiParameters, fetchCatalog } from "../app/lib/catalog-api";
+import { apiParameters, fetchCatalog, withUnit } from "../app/lib/catalog-api";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -12,6 +12,14 @@ describe("catalog API", () => {
     expect(apiParameters({ curriculum: "2022", subject: "", page: 2 })).toBe(
       "curriculum=2022&page=2",
     );
+  });
+
+  it("숫자만 있는 값에만 단위를 붙인다", () => {
+    expect(withUnit("20.0", "%")).toBe("20%");
+    expect(withUnit("12.5", "%")).toBe("12.5%");
+    expect(withUnit("10.0 / 15.0", "%")).toBe("10% / 15%");
+    expect(withUnit("100.0", "점")).toBe("100점");
+    for (const value of ["", "20%", "미산출", "P"]) expect(withUnit(value, "%")).toBe(value);
   });
 
   it("일시적인 5xx는 짧게 기다린 뒤 다시 요청한다", async () => {

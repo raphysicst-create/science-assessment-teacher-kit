@@ -6,7 +6,7 @@ export const metadata: Metadata = pageMetadata("/guide", "사용설명서", `${S
 
 const workflow = [
   { number: "01", title: "단원×활동 찾기로 시작", description: "중학교 과학 단원과 활동을 고르고 학년·성취기준·소주제로 좁히거나, 찾는 낱말을 바로 검색합니다. 같은 수행평가 항목의 원문 근거를 확인합니다.", href: "/references", link: "단원×활동 찾기 열기" },
-  { number: "02", title: "전체 라이브러리에서 조건 찾기", description: "교육과정, 과학 과목, 시·도, 시·군·구, 수행 방식과 검색어로 전체 사례를 좁힙니다. 이곳은 우수 사례만 모은 화면이 아닙니다.", href: "/cases", link: "전체 라이브러리 열기" },
+  { number: "02", title: "전체 라이브러리에서 조건 찾기", description: "학년, 시·도, 시·군·구, 수행 방식과 검색어로 전체 사례를 좁힙니다. 이곳은 우수 사례만 모은 화면이 아닙니다.", href: "/cases", link: "전체 라이브러리 열기" },
   { number: "03", title: "원문 표와 루브릭 확인", description: "사례를 열어 수행평가 내용, 반영 비율, 성취기준, 평가 방법과 채점 기준을 웹앱 안의 원문 표에서 확인합니다.", href: "/cases", link: "수행평가 원문 보기" },
   { number: "04", title: "필요할 때만 비교·검토 사용", description: "원문 비교는 선택한 최대 네 항목의 원문 표를 나란히 읽는 도구입니다. 교사 검토함은 채택·수정·보류 판단과 메모를 이 브라우저에 저장하는 개인 작업 공간입니다.", href: "/compare", link: "원문 비교 열기" },
 ];
