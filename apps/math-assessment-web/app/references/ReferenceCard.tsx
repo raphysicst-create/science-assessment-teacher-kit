@@ -50,7 +50,7 @@ export default function ReferenceCard({ item, compared, compareFull, onToggleCom
     </div>
     <details className="referenceEvidence">
       <summary><span className="basisLabel">자동 분류(참고)</span> 근거 보기</summary>
-      <p>{evidence.length ? evidence.map(evidenceText).join(" / ") : `근거 위치: ${evidenceLocation(item.locator) || "위치 미확정"}`}</p>
+      <p>{evidence.length ? evidence.map(evidenceText).join(" / ") : "근거 위치: 위치 미확정"}</p>
     </details>
     <div className="referenceCardActions">
       <Link href={`/cases/${item.case_id}?item=${item.item_id}`}>원문 표 보기 →</Link>

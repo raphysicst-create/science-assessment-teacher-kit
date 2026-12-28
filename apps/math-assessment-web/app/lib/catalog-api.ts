@@ -150,7 +150,6 @@ export type ScienceReferenceItem = CuratedAssessmentItem & {
   grade: number | null; semester: number | null;
   units: AxisValue[];
   activity: { primary: AxisValue | null; secondary: AxisValue[]; abstain_reason: string | null; notice: string };
-  locator: Locator;
 };
 export type ScienceReferenceResponse = {
   profile: "science";

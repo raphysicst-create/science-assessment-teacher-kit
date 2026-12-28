@@ -32,7 +32,14 @@ function referenceItem(item_id = "item-1"): ScienceReferenceItem {
       secondary: [axis("measurement", "계산·측정"), axis("analysis", "자료 분석"), axis("writing", "세 번째 보조")],
       abstain_reason: null, notice: "자동 분류(참고)",
     },
-    locator: { table: 2, row: 1 },
+  };
+}
+
+/** What the list API sends when neither a unit nor an activity was found (612 public cards). */
+function unclassifiedItem(item_id = "item-empty"): ScienceReferenceItem {
+  return {
+    ...referenceItem(item_id), title: "진로 탐색 보고서", standards: [], category: "", units: [],
+    activity: { primary: null, secondary: [], abstain_reason: "insufficient_evidence", notice: "자동 분류(참고)" },
   };
 }
 
@@ -109,6 +116,22 @@ describe("과학 수행평가 참고", () => {
     expect(screen.getByText(/활동 미분류\(근거 부족\)/)).toBeInTheDocument();
     expect(screen.getByText(/평가영역 칸:/)).toHaveTextContent(`평가영역 칸: ${"가".repeat(80)}… · 항목 범위`);
     expect(screen.queryByText(/가{81}/)).not.toBeInTheDocument();
+  });
+
+  it("단원과 활동이 모두 빈 카드가 섞여도 목록을 끝까지 보이고 비교함에 담는다", async () => {
+    const emptyId = "e".repeat(28);
+    payload = response({ items: [referenceItem("item-1"), unclassifiedItem(emptyId), referenceItem("item-3")] });
+    render(<ReferenceExplorer />);
+    const cards = await screen.findAllByRole("article");
+    expect(cards).toHaveLength(3);
+    const card = within(cards[1]);
+    expect(card.getByRole("heading", { name: "진로 탐색 보고서" })).toBeInTheDocument();
+    expect(card.getByText("활동 미분류(근거 부족)")).toBeInTheDocument();
+    expect(card.getByText("근거 위치: 위치 미확정")).toBeInTheDocument();
+    expect(card.getByText("자동 분류(참고)")).toBeInTheDocument();
+    expect(card.getByRole("link", { name: "원문 표 보기 →" })).toHaveAttribute("href", `/cases/case-1?item=${emptyId}`);
+    fireEvent.click(card.getByRole("button", { name: "비교함에 담기" }));
+    expect(card.getByRole("button", { name: "비교함에서 빼기" })).toBeInTheDocument();
   });
 
   it("빈 조합을 0건으로 표시하고 조건을 해제한다", async () => {

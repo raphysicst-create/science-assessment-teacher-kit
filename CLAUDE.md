@@ -25,7 +25,7 @@ python3 -m venv .venv
 ## 고친 뒤 검사
 | 고친 곳 | 명령 | 나와야 하는 줄 |
 | --- | --- | --- |
-| 화면 | `npm run test:web` | `Tests  107 passed (107)` |
+| 화면 | `npm run test:web` | `Tests  108 passed (108)` |
 | 화면 | `npm run lint:web` | 오류 줄 없이 종료 0 |
 | 화면 | `npm run build` | `Protection artifacts removed: …` |
 | API·`scripts/`·`data/reference/` | `npm run test:api -- -k "not real_input_locator and not fresh6_cli and not saved_77_task and not isolation_and_blind_guards"` | `2927 passed, 33 skipped, 5 deselected`(5분 안팎) |
@@ -38,7 +38,6 @@ python3 -m venv .venv
 ```bash
 MATH_ASSESSMENT_PUBLISH_DB=data/demo/demo.sqlite MATH_ASSESSMENT_DETAIL_DB=data/demo/demo.sqlite npm run dev
 ```
-- 목록은 `/references?unit=03`처럼 단원을 골라서 연다. 단원이나 활동을 고르지 않은 `/references`는 가상 자료에서 오류 화면이 뜬다(단원과 활동이 모두 빈 카드 때문이고, 고친 것 탓이 아니다).
 - `npm run dev`와 `npm run build`는 `apps/math-assessment-web/next-env.d.ts`를 바꾸고, `npm run dev`는 같은 폴더에 `AGENTS.md`를 새로 만든다. 둘 다 커밋하지 않는다.
 
 ## 지켜야 할 것
