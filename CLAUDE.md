@@ -28,7 +28,7 @@ python3 -m venv .venv
 | 화면 | `npm run test:web` | `Tests  107 passed (107)` |
 | 화면 | `npm run lint:web` | 오류 줄 없이 종료 0 |
 | 화면 | `npm run build` | `Protection artifacts removed: …` |
-| API·`scripts/`·`data/reference/` | `npm run test:api -- -k "not real_input_locator and not fresh6_cli and not saved_77_task"` | `2928 passed, 33 skipped, 4 deselected`(5분 안팎) |
+| API·`scripts/`·`data/reference/` | `npm run test:api -- -k "not real_input_locator and not fresh6_cli and not saved_77_task and not isolation_and_blind_guards"` | `2927 passed, 33 skipped, 5 deselected`(5분 안팎) |
 | API | `npm run lint:api` | `All checks passed!` |
 | 무엇이든 | `npm run test:boundary` | `제품 경계 확인 완료: …` |
 
@@ -38,7 +38,7 @@ python3 -m venv .venv
 ```bash
 MATH_ASSESSMENT_PUBLISH_DB=data/demo/demo.sqlite MATH_ASSESSMENT_DETAIL_DB=data/demo/demo.sqlite npm run dev
 ```
-- 목록은 `/references?unit=03`처럼 단원을 골라서 연다. 조건 없는 `/references`는 가상 자료에서 오류 화면이 뜬다(단원과 활동이 모두 빈 카드 때문이고, 고친 것 탓이 아니다).
+- 목록은 `/references?unit=03`처럼 단원을 골라서 연다. 단원이나 활동을 고르지 않은 `/references`는 가상 자료에서 오류 화면이 뜬다(단원과 활동이 모두 빈 카드 때문이고, 고친 것 탓이 아니다).
 - `npm run dev`와 `npm run build`는 `apps/math-assessment-web/next-env.d.ts`를 바꾸고, `npm run dev`는 같은 폴더에 `AGENTS.md`를 새로 만든다. 둘 다 커밋하지 않는다.
 
 ## 지켜야 할 것
@@ -54,6 +54,6 @@ GitHub에 올려도, `main`에 합쳐도 공개 사이트는 바뀌지 않는다
 ## 클라우드에서 못 하는 것
 - **실제 사례 보기**: 실제 DB(`data/publish/`)와 원문(`data/raw/`)은 git에 없다. 보이는 것은 가상 중학교 2곳의 사례 2개·항목 4개뿐이다. 실제 자료에서 어떻게 보이는지는 확인하지 못했다고 말한다. 정답 자료도 여기 없다. 찾거나 만들지 않는다.
 - **배포와 자료 묶기**: `npm run deploy:prepare`·`package:vercel`·`stage:vercel`·`audit:data`·`audit:renderer`는 실제 DB가 있어야 한다. Vercel 로그인도 없다. 고친 것을 가지에 올리고 사용자에게 넘긴다.
-- **조건 없는 `npm run test:api`와 `npm run verify`**: 시험 4개가 실패한다. 셋은 git에 없는 `data/derived/`를 읽고, 하나는 윈도우 줄바꿈으로 잰 파일 지문을 쓴다. 그래서 위 표의 `-k`로 뺀다.
+- **조건 없는 `npm run test:api`와 `npm run verify`**: 시험 5개가 실패한다. 셋은 git에 없는 `data/derived/`를 읽고, 하나는 윈도우 줄바꿈으로 잰 파일 지문을 쓰고, 하나는 저장소가 사용자 컴퓨터의 작업 폴더 안에 있다고 본다. 그래서 위 표의 `-k`로 뺀다.
 - **공개 주소 열기**: 기본 네트워크 설정에서 막힐 수 있다. 막히면 사용자에게 봐 달라고 한다.
 - 이 글의 명령은 윈도우에서 돌려 확인했고 리눅스에서는 아직 돌려 보지 못했다. 다르게 나오면 나온 그대로 알리고 이 글을 고친다.
