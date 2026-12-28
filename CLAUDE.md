@@ -33,12 +33,13 @@ python3 -m venv .venv
 | 무엇이든 | `npm run test:boundary` | `제품 경계 확인 완료: …` |
 
 시험을 더하거나 빼면 숫자는 달라진다. `failed`가 0이면 된다. 화면 문구를 바꾸면 그 문구를 찾는 시험도 같이 고친다.
+`tests/references.test.tsx`의 '검색은 제출할 때만 요청하고…' 하나는 코드를 고치지 않아도 가끔 실패한다(11번에 3번). 그것만 실패하면 한 번 더 돌린다. 되풀이해서 실패하면 진짜 실패로 본다.
 눈으로 볼 때는 가상 자료로 띄운다(준비되는 데 15초쯤). 화면 http://127.0.0.1:3100, API http://127.0.0.1:8010
 ```bash
 MATH_ASSESSMENT_PUBLISH_DB=data/demo/demo.sqlite MATH_ASSESSMENT_DETAIL_DB=data/demo/demo.sqlite npm run dev
 ```
 - 목록은 `/references?unit=03`처럼 단원을 골라서 연다. 조건 없는 `/references`는 가상 자료에서 오류 화면이 뜬다(단원과 활동이 모두 빈 카드 때문이고, 고친 것 탓이 아니다).
-- `npm run dev`는 `apps/math-assessment-web/`의 `next-env.d.ts`를 바꾸고 `AGENTS.md`를 새로 만든다. 둘 다 커밋하지 않는다.
+- `npm run dev`와 `npm run build`는 `apps/math-assessment-web/next-env.d.ts`를 바꾸고, `npm run dev`는 같은 폴더에 `AGENTS.md`를 새로 만든다. 둘 다 커밋하지 않는다.
 
 ## 지켜야 할 것
 - 성취기준 연결과 활동 분류는 제안만 한다. 확정은 사용자(교사)가 한다. 화면의 '자동 분류(참고)' 표시를 지우지 않는다.
